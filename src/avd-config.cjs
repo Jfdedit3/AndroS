@@ -85,13 +85,14 @@ function save(name, value) {
   ]);
   const lines = readIni(config);
   const written = new Set();
-  const result = lines.map(line => {
+  const result = lines.flatMap(line => {
     const split = line.indexOf('=');
-    if (split < 1) return line;
+    if (split < 1) return [line];
     const key = line.slice(0, split).trim();
-    if (!settings.has(key)) return line;
+    if (key === 'skin.name' || key === 'skin.path') return [];
+    if (!settings.has(key)) return [line];
     written.add(key);
-    return `${key}=${settings.get(key)}`;
+    return [`${key}=${settings.get(key)}`];
   });
   for (const [key, setting] of settings) {
     if (!written.has(key)) result.push(`${key}=${setting}`);
@@ -100,4 +101,16 @@ function save(name, value) {
   return read(name);
 }
 
-module.exports = { getLimits, read, save };
+function repairDisplay(name) {
+  const config = avdConfigPath(name);
+  const lines = readIni(config);
+  const properties = parseIni(lines);
+  const skinName = properties.get('skin.name');
+  const expected = `${properties.get('hw.lcd.width') || '1080'}x${properties.get('hw.lcd.height') || '1920'}`;
+  if (!skinName || !/^\d+x\d+$/.test(skinName) || skinName === expected) return false;
+  const repaired = lines.filter(line => !/^(skin\.name|skin\.path)=/.test(line));
+  fs.writeFileSync(config, `${repaired.join('\n').replace(/\n+$/, '')}\n`, 'utf8');
+  return true;
+}
+
+module.exports = { getLimits, read, repairDisplay, save };

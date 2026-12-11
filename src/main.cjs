@@ -207,6 +207,7 @@ ipcMain.handle('choose-sdk', async () => {
 ipcMain.handle('start-vm', async (_event, avd) => {
   if (!avd || typeof avd !== 'string') throw new Error('Choisis un appareil virtuel.');
   if (emulatorProcess) throw new Error('Une machine virtuelle est déjà démarrée.');
+  if (avdConfig.repairDisplay(avd)) send('log', 'Profil d’écran corrigé : les anciennes lignes skin.name et skin.path ont été retirées.');
   const { emulator } = tools();
   const child = spawn(emulator, ['-avd', avd], {
     windowsHide: false,
