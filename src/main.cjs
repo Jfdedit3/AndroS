@@ -47,10 +47,17 @@ async function reportGuestDataSize(adb, expectedGb, env) {
   }
   if (!emulatorProcess) return;
   const output = await run(adb, ['-e', 'shell', 'df', '-k', '/data'], 10000, env);
-  const row = output.split(/\r?\n/).map(line => line.trim().split(/\s+/)).find(columns => columns.at(-1) === '/data');
-  const totalKb = row && Number(row[1]);
+  const rows = output.split(/\r?\n/).map(line => line.trim().split(/\s+/));
+  const row = rows.find(columns => columns.at(-1) === '/data')
+    || rows.find(columns => columns.some(column => column === '/data'));
+  const sizeValue = row && row.slice(1).find(column => /^\d+(?:\.\d+)?(?:[KMGT])?$/i.test(column));
+  const sizeMatch = sizeValue && sizeValue.match(/^(\d+(?:\.\d+)?)([KMGT])?$/i);
+  const sizeUnits = { K: 1, M: 1024, G: 1024 ** 2, T: 1024 ** 3 };
+  const totalKb = sizeMatch
+    ? Number(sizeMatch[1]) * (sizeUnits[(sizeMatch[2] || 'K').toUpperCase()] || 1)
+    : 0;
   if (!totalKb) {
-    send('log', `Impossible de lire la taille de /data dans Android. Taille demandée : ${expectedGb} Go.`);
+    send('log', `Impossible de lire la taille de /data dans Android. Taille demandée : ${expectedGb} Go. Sortie df : ${output.slice(-1200)}`);
     return;
   }
   const actualGb = totalKb / (1024 * 1024);
