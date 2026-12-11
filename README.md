@@ -1,1 +1,38 @@
 # AndroS
+
+AndroS est une application de bureau Windows qui installe son moteur Android au premier lancement, démarre une machine virtuelle et installe des APK dedans. Android Studio n’est pas requis pour l’utilisateur.
+
+## Installation côté utilisateur
+
+1. Télécharger puis lancer l’installeur Windows d’AndroS.
+2. Cocher l’acceptation des licences Android et cliquer sur **Installer la VM**.
+3. Attendre le téléchargement du JDK 17 de Microsoft, des outils Android officiels, de l’émulateur et de l’image système Android 15 x86_64. Prévoir plusieurs Go d’espace libre.
+4. Démarrer la VM dans AndroS, puis choisir un APK à installer.
+
+Les outils et l’image Android sont téléchargés dans le dossier de données utilisateur AndroS. Les composants Android restent distribués par Google via le SDK Manager; AndroS ne les intègre pas à son installeur. Les licences Android doivent être acceptées avant leur installation. Le JDK est téléchargé séparément auprès de Microsoft pour que l’utilisateur n’ait pas à installer Java ou Android Studio.
+
+## Développement et création de l’installeur
+
+Sur un poste de développement Windows avec Node.js 20 ou plus récent :
+
+```powershell
+npm install
+npm start
+```
+
+Pour générer l’installeur NSIS :
+
+```powershell
+npm run dist:win
+```
+
+L’installeur de l’application est léger; les fichiers Android, téléchargés au premier démarrage, peuvent dépasser plusieurs Go.
+
+GitHub Actions construit aussi l’installeur sur chaque push vers `main`, pull request vers `main` et lancement manuel. L’artefact Windows est disponible dans les résultats du workflow pendant 14 jours. Pour publier une version, pousser un tag au format `v*` (par exemple `v0.1.0`) : le workflow joint alors l’installeur à une GitHub Release.
+
+## Périmètre actuel
+
+- L’installation automatique crée un AVD Android 15 officiel (Google APIs, x86_64). Elle ne permet pas encore de choisir une ROM personnalisée.
+- Le démarrage accéléré dépend de l’hyperviseur Windows et des capacités matérielles du PC.
+- ADB installe les APK sur l’émulateur actif.
+- L’image Android, l’émulateur et le JDK sont téléchargés séparément de l’installeur AndroS.

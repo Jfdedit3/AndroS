@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+  <title>AndroS</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="brand-mark">A</div>
+      <div><p class="eyebrow">ANDROID VIRTUAL DEVICE</p><h1>AndroS</h1></div>
+      <span class="platform">WINDOWS</span>
+    </header>
+
+    <section class="card setup">
+      <div class="section-heading"><div><p class="eyebrow">PREMIÈRE INSTALLATION</p><h2>Moteur de VM Android</h2></div><span id="sdk-indicator" class="indicator"></span></div>
+      <p class="muted">AndroS télécharge les outils Android officiels, Java et une image Android 15 (x86_64), puis crée sa VM. Prévois plusieurs Go d’espace disque.</p>
+      <div class="path-row"><code id="sdk-path">Moteur non installé</code><button id="install-engine" class="primary">Installer la VM</button></div>
+      <div class="consent"><input id="license-consent" type="checkbox"><label for="license-consent">J’accepte les licences des outils et de l’image Android.</label><button id="license-link" class="inline-link" type="button">Lire les conditions Google</button></div>
+      <details class="advanced"><summary>J’ai déjà le SDK Android</summary><div class="path-row"><code>Utiliser un SDK déjà installé</code><button id="choose-sdk" class="secondary">Choisir le dossier</button></div></details>
+    </section>
+
+    <section class="card vm-card">
+      <div class="section-heading"><div><p class="eyebrow">MACHINE VIRTUELLE</p><h2>Appareil Android</h2></div><span id="vm-status" class="status">Arrêtée</span></div>
+      <div class="controls"><label for="avd-select">Appareil virtuel</label><select id="avd-select"><option value="">Aucun AVD trouvé</option></select><button id="refresh" class="secondary">Actualiser</button></div>
+      <div class="actions"><button id="start" class="primary">Démarrer la VM</button><button id="stop" class="secondary" disabled>Arrêter</button></div>
+    </section>
+
+    <section class="card install-card">
+      <div><p class="eyebrow">APPLICATIONS</p><h2>Installer un APK</h2><p class="muted">Sélectionne un fichier APK : il sera envoyé à la VM active avec ADB.</p></div>
+      <button id="install" class="primary" disabled>Choisir un APK</button>
+    </section>
+
+    <section class="card activity"><div class="section-heading"><div><p class="eyebrow">ACTIVITÉ</p><h2>Journal</h2></div><button id="clear" class="text-button">Effacer</button></div><div id="log" class="log" aria-live="polite"><p class="log-line">Prêt. Configure le SDK et démarre un AVD.</p></div></section>
+    <footer>Les images Android et APK restent sur ton ordinateur.</footer>
+  </main>
+  <script src="renderer.js"></script>
+</body>
+</html>
