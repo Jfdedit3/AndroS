@@ -136,7 +136,7 @@ window.andros.onLog(addLog);
 window.andros.onVmExit(status => {
   running = false;
   refreshButtons();
-  if (status.error) addLog(status.error);
+  if (status.error) addLog(`L’émulateur a quitté avec une erreur : ${status.error}`);
   else addLog('La machine virtuelle est arrêtée.');
 });
 loadState();

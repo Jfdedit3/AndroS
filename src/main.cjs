@@ -139,15 +139,29 @@ ipcMain.handle('start-vm', async (_event, avd) => {
   if (!avd || typeof avd !== 'string') throw new Error('Choisis un appareil virtuel.');
   if (emulatorProcess) throw new Error('Une machine virtuelle est déjà démarrée.');
   const { emulator } = tools();
-  emulatorProcess = spawn(emulator, ['-avd', avd], {
+  const child = spawn(emulator, ['-avd', avd], {
     windowsHide: false,
-    stdio: 'ignore',
+    stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, ANDROID_SDK_ROOT: sdkPath, ANDROID_HOME: sdkPath }
   });
-  emulatorProcess.once('error', error => send('vm-exit', { error: error.message }));
-  emulatorProcess.once('exit', code => {
-    emulatorProcess = null;
-    send('vm-exit', { code });
+  emulatorProcess = child;
+  let output = '';
+  let spawnError = '';
+  const capture = (stream, chunk) => {
+    const text = chunk.toString().trimEnd();
+    if (text) output = `${output}[${stream}] ${text}\n`.slice(-12000);
+  };
+  child.stdout.on('data', chunk => capture('stdout', chunk));
+  child.stderr.on('data', chunk => capture('stderr', chunk));
+  child.once('error', error => { spawnError = error.message; });
+  child.once('close', (code, signal) => {
+    if (emulatorProcess === child) emulatorProcess = null;
+    const reason = spawnError || (code !== 0 ? `code de sortie ${code}` : signal ? `signal ${signal}` : '');
+    if (reason) {
+      const details = output.trim() || 'Aucun détail fourni par Android Emulator.';
+      send('log', `Échec de démarrage de la VM (${reason}).\n${details}`);
+    }
+    send('vm-exit', { code, signal, error: reason || null });
   });
   send('log', `Démarrage de ${avd}…`);
   return true;
