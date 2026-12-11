@@ -7,6 +7,11 @@ const stopButton = document.querySelector('#stop');
 const installButton = document.querySelector('#install');
 const engineButton = document.querySelector('#install-engine');
 const licenseConsent = document.querySelector('#license-consent');
+const ramInput = document.querySelector('#ram-mb');
+const coresInput = document.querySelector('#cpu-cores');
+const resolutionSelect = document.querySelector('#resolution');
+const storageSelect = document.querySelector('#storage-gb');
+const saveSettingsButton = document.querySelector('#save-settings');
 const log = document.querySelector('#log');
 let sdkReady = false;
 let running = false;
@@ -23,11 +28,13 @@ function refreshButtons() {
   startButton.disabled = !sdkReady || running || !avdSelect.value;
   stopButton.disabled = !running;
   installButton.disabled = !sdkReady || !running;
+  saveSettingsButton.disabled = !sdkReady || running || !avdSelect.value;
   vmStatus.textContent = running ? 'En marche' : 'Arrêtée';
   vmStatus.classList.toggle('online', running);
 }
 
 function showState(state) {
+  const previousAvd = avdSelect.value;
   sdkReady = !!state.sdkPath;
   sdkPath.textContent = state.sdkPath || 'SDK Android introuvable';
   sdkPath.title = state.sdkPath || '';
@@ -39,14 +46,35 @@ function showState(state) {
     avdSelect.add(option);
   } else {
     avds.forEach(avd => avdSelect.add(new Option(avd, avd)));
+    if (avds.includes(previousAvd)) avdSelect.value = previousAvd;
   }
   running = !!state.running;
+  if (state.limits) {
+    ramInput.max = state.limits.maxRamMb;
+    coresInput.max = state.limits.maxCores;
+  }
+  if (state.config) setAvdConfig(state.config);
   if (state.error) addLog(state.error);
   refreshButtons();
 }
 
 async function loadState() {
-  try { showState(await window.andros.getState()); }
+  try {
+    showState(await window.andros.getState(avdSelect.value));
+    if (avdSelect.value) await loadAvdConfig();
+  }
+  catch (error) { addLog(error.message); }
+}
+
+function setAvdConfig(config) {
+  ramInput.value = config.ramMb;
+  coresInput.value = config.cores;
+  if ([...resolutionSelect.options].some(option => option.value === config.resolution)) resolutionSelect.value = config.resolution;
+  if ([...storageSelect.options].some(option => Number(option.value) === config.storageGb)) storageSelect.value = String(config.storageGb);
+}
+
+async function loadAvdConfig() {
+  try { setAvdConfig(await window.andros.getAvdConfig(avdSelect.value)); }
   catch (error) { addLog(error.message); }
 }
 
@@ -75,7 +103,19 @@ engineButton.addEventListener('click', async () => {
 });
 document.querySelector('#license-link').addEventListener('click', () => window.andros.openLicense());
 document.querySelector('#refresh').addEventListener('click', loadState);
-avdSelect.addEventListener('change', refreshButtons);
+avdSelect.addEventListener('change', async () => { refreshButtons(); await loadAvdConfig(); });
+saveSettingsButton.addEventListener('click', async () => {
+  try {
+    const config = await window.andros.saveAvdConfig(avdSelect.value, {
+      ramMb: Number(ramInput.value),
+      cores: Number(coresInput.value),
+      resolution: resolutionSelect.value,
+      storageGb: Number(storageSelect.value)
+    });
+    setAvdConfig(config);
+    addLog('Paramètres de la VM enregistrés.');
+  } catch (error) { addLog(error.message); }
+});
 startButton.addEventListener('click', async () => {
   try {
     await window.andros.startVm(avdSelect.value);

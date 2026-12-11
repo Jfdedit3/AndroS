@@ -27,6 +27,16 @@
       <div class="section-heading"><div><p class="eyebrow">MACHINE VIRTUELLE</p><h2>Appareil Android</h2></div><span id="vm-status" class="status">Arrêtée</span></div>
       <div class="controls"><label for="avd-select">Appareil virtuel</label><select id="avd-select"><option value="">Aucun AVD trouvé</option></select><button id="refresh" class="secondary">Actualiser</button></div>
       <div class="actions"><button id="start" class="primary">Démarrer la VM</button><button id="stop" class="secondary" disabled>Arrêter</button></div>
+      <details class="vm-settings">
+        <summary>Paramètres Android</summary>
+        <div class="settings-grid">
+          <label>RAM (Mo)<input id="ram-mb" type="number" min="1024" max="16384" step="512" value="4096"></label>
+          <label>Cœurs CPU<input id="cpu-cores" type="number" min="1" max="16" step="1" value="4"></label>
+          <label>Résolution<select id="resolution"><option value="720x1280@320">720 × 1280</option><option value="1080x1920@420" selected>1080 × 1920</option><option value="1440x2560@560">1440 × 2560</option></select></label>
+          <label>Stockage de la VM<select id="storage-gb"><option value="8">8 Go</option><option value="16">16 Go</option><option value="32">32 Go</option><option value="64">64 Go</option></select></label>
+        </div>
+        <div class="settings-footer"><p class="hint">Les changements prennent effet au prochain démarrage de la VM.</p><button id="save-settings" class="secondary" disabled>Appliquer</button></div>
+      </details>
     </section>
 
     <section class="card install-card">

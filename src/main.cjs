@@ -3,6 +3,7 @@ const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { provision } = require('./provisioner.cjs');
+const avdConfig = require('./avd-config.cjs');
 
 let window;
 let emulatorProcess;
@@ -75,17 +76,30 @@ function createWindow() {
   window.loadFile(path.join(__dirname, 'index.html'));
 }
 
-ipcMain.handle('get-state', async () => {
+ipcMain.handle('get-state', async (_event, selectedAvd) => {
   const managed = managedSdkPath();
   sdkPath = fs.existsSync(path.join(managed, 'emulator', 'emulator.exe')) ? managed : findSdk();
-  if (!sdkPath) return { sdkPath: '', avds: [], running: false };
+  const limits = avdConfig.getLimits();
+  if (!sdkPath) return { sdkPath: '', avds: [], running: false, limits };
   try {
     const { emulator } = tools();
     const output = await run(emulator, ['-list-avds'], 15000, { ...process.env, ANDROID_SDK_ROOT: sdkPath, ANDROID_HOME: sdkPath });
-    return { sdkPath, avds: output ? output.split(/\r?\n/).filter(Boolean) : [], running: !!emulatorProcess };
+    const avds = output ? output.split(/\r?\n/).filter(Boolean) : [];
+    let config = null;
+    if (selectedAvd && avds.includes(selectedAvd)) {
+      try { config = avdConfig.read(selectedAvd); } catch { /* The AVD may be incomplete while being provisioned. */ }
+    }
+    return { sdkPath, avds, running: !!emulatorProcess, limits, config };
   } catch (error) {
-    return { sdkPath, avds: [], running: !!emulatorProcess, error: error.message };
+    return { sdkPath, avds: [], running: !!emulatorProcess, limits, error: error.message };
   }
+});
+
+ipcMain.handle('get-avd-config', (_event, name) => avdConfig.read(name));
+
+ipcMain.handle('save-avd-config', (_event, name, config) => {
+  if (emulatorProcess) throw new Error('Arrête la VM avant de modifier ses paramètres.');
+  return avdConfig.save(name, config);
 });
 
 ipcMain.handle('install-vm', async (_event, acceptedLicenses) => {
@@ -97,6 +111,7 @@ ipcMain.handle('install-vm', async (_event, acceptedLicenses) => {
       root: app.getPath('userData'),
       onLog: message => send('log', message)
     });
+    avdConfig.save('AndroS_API35', { ramMb: 4096, cores: 4, resolution: '1080x1920@420', storageGb: 8 });
     return true;
   } finally {
     provisioning = false;

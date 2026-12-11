@@ -33,6 +33,8 @@ GitHub Actions construit aussi l’installeur sur chaque push vers `main`, pull 
 ## Périmètre actuel
 
 - L’installation automatique crée un AVD Android 15 officiel (Google APIs, x86_64). Elle ne permet pas encore de choisir une ROM personnalisée.
+- Les paramètres de la VM comprennent la RAM, le nombre de cœurs CPU, la résolution et la capacité de stockage. Ils s’appliquent après redémarrage.
 - Le démarrage accéléré dépend de l’hyperviseur Windows et des capacités matérielles du PC.
 - ADB installe les APK sur l’émulateur actif.
 - L’image Android, l’émulateur et le JDK sont téléchargés séparément de l’installeur AndroS.
+- Une connexion Google dans le navigateur AndroS ne peut pas ouvrir une session Google dans le système Android invité. Google ne fournit pas d’API publique pour convertir une connexion OAuth du PC en compte système Android; la connexion au Play Store ou à un APK reste à faire dans la VM.

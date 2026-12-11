@@ -1,7 +1,9 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('andros', {
-  getState: () => ipcRenderer.invoke('get-state'),
+  getState: avd => ipcRenderer.invoke('get-state', avd),
+  getAvdConfig: avd => ipcRenderer.invoke('get-avd-config', avd),
+  saveAvdConfig: (avd, config) => ipcRenderer.invoke('save-avd-config', avd, config),
   installVm: accepted => ipcRenderer.invoke('install-vm', accepted),
   openLicense: () => ipcRenderer.invoke('open-license'),
   chooseSdk: () => ipcRenderer.invoke('choose-sdk'),
