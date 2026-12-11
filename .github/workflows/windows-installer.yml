@@ -34,7 +34,7 @@ jobs:
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AndroS-Windows-${{ github.ref_name }}
+          name: AndroS-Windows-${{ github.run_number }}
           path: dist/*.exe
           if-no-files-found: error
           retention-days: 14
@@ -50,7 +50,7 @@ jobs:
       - name: Download installer artifact
         uses: actions/download-artifact@v4
         with:
-          name: AndroS-Windows-${{ github.ref_name }}
+          name: AndroS-Windows-${{ github.run_number }}
           path: release
 
       - name: Publish GitHub release
