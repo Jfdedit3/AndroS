@@ -1,0 +1,18 @@
+[package]
+name = "andros"
+version = "0.2.0"
+edition = "2021"
+description = "Gestionnaire Windows natif pour machines virtuelles Android"
+
+[dependencies]
+dirs = "6"
+eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "x11"] }
+open = "5"
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
