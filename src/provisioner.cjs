@@ -35,11 +35,11 @@ async function download(url, destination, label, onLog) {
   await pipeline(Readable.fromWeb(response.body), meter, fs.createWriteStream(destination));
 }
 
-function runJava(java, classpath, mainClass, args, { input = '', timeout = 30 * 60 * 1000, onLog, jvmArgs = [] } = {}) {
+function runJava(java, classpath, mainClass, args, { input = '', timeout = 30 * 60 * 1000, onLog, jvmArgs = [], env = {} } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(java, [...jvmArgs, '-classpath', classpath, mainClass, ...args], {
       windowsHide: true,
-      env: { ...process.env, JAVA_HOME: path.dirname(path.dirname(java)) }
+      env: { ...process.env, ...env, JAVA_HOME: path.dirname(path.dirname(java)) }
     });
     let stdout = '';
     let stderr = '';
@@ -152,11 +152,12 @@ async function provision({ root, onLog }) {
   if (!fs.existsSync(path.join(avdHome, `${avdName}.ini`))) {
     emit(onLog, 'Création de l’appareil virtuel AndroS…');
     await runJava(java, avdmanager, 'com.android.sdklib.tool.AvdManagerCli', [
-      `--sdk_root=${sdk}`, 'create', 'avd', '--name', avdName, '--package', IMAGE_PACKAGE, '--force'
+      'create', 'avd', '--name', avdName, '--package', IMAGE_PACKAGE, '--force'
     ], {
       input: 'no\n',
       onLog,
-      jvmArgs: [`-Dcom.android.sdkmanager.toolsdir=${path.join(sdk, 'cmdline-tools', 'latest')}`]
+      jvmArgs: [`-Dcom.android.sdkmanager.toolsdir=${path.join(sdk, 'cmdline-tools', 'latest')}`],
+      env: { ANDROID_SDK_ROOT: sdk, ANDROID_HOME: sdk, ANDROID_AVD_HOME: avdHome }
     });
   }
   emit(onLog, 'La VM Android est prête.');

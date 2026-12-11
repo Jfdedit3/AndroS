@@ -38,6 +38,25 @@ function run(executable, args, timeout = 15000, env = process.env) {
   });
 }
 
+async function reportGuestDataSize(adb, expectedGb, env) {
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    if (!emulatorProcess) return;
+    const booted = await run(adb, ['-e', 'shell', 'getprop', 'sys.boot_completed'], 5000, env).catch(() => '');
+    if (booted === '1') break;
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+  if (!emulatorProcess) return;
+  const output = await run(adb, ['-e', 'shell', 'df', '-k', '/data'], 10000, env);
+  const row = output.split(/\r?\n/).map(line => line.trim().split(/\s+/)).find(columns => columns.at(-1) === '/data');
+  const totalKb = row && Number(row[1]);
+  if (!totalKb) {
+    send('log', `Impossible de lire la taille de /data dans Android. Taille demandée : ${expectedGb} Go.`);
+    return;
+  }
+  const actualGb = totalKb / (1024 * 1024);
+  send('log', `Android indique ${actualGb.toFixed(1)} Go pour /data (profil AVD : ${expectedGb} Go).`);
+}
+
 function sdkCandidates() {
   const candidates = [
     preferredSdkPath,
@@ -240,7 +259,7 @@ ipcMain.handle('start-vm', async (_event, avd) => {
   if (avdConfig.repairDisplay(avd)) send('log', 'Profil d’écran corrigé : les anciennes lignes skin.name et skin.path ont été retirées.');
   const config = avdConfig.read(avd);
   const { emulator } = tools();
-  const child = spawn(emulator, ['-avd', avd, '-partition-size', String(config.storageGb * 1024)], {
+  const child = spawn(emulator, ['-avd', avd], {
     windowsHide: false,
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, ANDROID_SDK_ROOT: sdkPath, ANDROID_HOME: sdkPath }
@@ -264,7 +283,11 @@ ipcMain.handle('start-vm', async (_event, avd) => {
     }
     send('vm-exit', { code, signal, error: reason || null });
   });
-  send('log', `Démarrage de ${avd} depuis ${sdkPath} avec un disque de données de ${config.storageGb} Go…`);
+  send('log', `Démarrage de ${avd} depuis ${sdkPath} (taille /data configurée : ${config.storageGb} Go)…`);
+  reportGuestDataSize(path.join(sdkPath, 'platform-tools', 'adb.exe'), config.storageGb,
+    { ...process.env, ANDROID_SDK_ROOT: sdkPath, ANDROID_HOME: sdkPath }).catch(error => {
+    send('log', `Vérification de la capacité Android impossible : ${error.message}`);
+  });
   return true;
 });
 
