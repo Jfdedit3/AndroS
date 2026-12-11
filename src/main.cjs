@@ -48,8 +48,9 @@ async function reportGuestDataSize(adb, expectedGb, env) {
   if (!emulatorProcess) return;
   const output = await run(adb, ['-e', 'shell', 'df', '-k', '/data'], 10000, env);
   const rows = output.split(/\r?\n/).map(line => line.trim().split(/\s+/));
+  // Toybox may report the userdata filesystem as mounted at /data/user/0.
   const row = rows.find(columns => columns.at(-1) === '/data')
-    || rows.find(columns => columns.some(column => column === '/data'));
+    || rows.find(columns => columns.at(-1)?.startsWith('/data/'));
   const sizeValue = row && row.slice(1).find(column => /^\d+(?:\.\d+)?(?:[KMGT])?$/i.test(column));
   const sizeMatch = sizeValue && sizeValue.match(/^(\d+(?:\.\d+)?)([KMGT])?$/i);
   const sizeUnits = { K: 1, M: 1024, G: 1024 ** 2, T: 1024 ** 3 };
