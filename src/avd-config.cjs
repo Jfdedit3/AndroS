@@ -117,4 +117,27 @@ function repairDisplay(name) {
   return true;
 }
 
-module.exports = { getLimits, imageSysdir, read, repairDisplay, save };
+function repairKeyboard(name) {
+  const config = avdConfigPath(name);
+  const lines = readIni(config);
+  const properties = parseIni(lines);
+  const settings = new Map([
+    ['hw.keyboard', 'yes'],
+    ['hw.keyboard.charmap', 'qwerty2']
+  ]);
+  if ([...settings].every(([key, value]) => properties.get(key) === value)) return false;
+  const written = new Set();
+  const result = lines.map(line => {
+    const split = line.indexOf('=');
+    if (split < 1) return line;
+    const key = line.slice(0, split).trim();
+    if (!settings.has(key)) return line;
+    written.add(key);
+    return `${key}=${settings.get(key)}`;
+  });
+  for (const [key, value] of settings) if (!written.has(key)) result.push(`${key}=${value}`);
+  fs.writeFileSync(config, `${result.join('\n').replace(/\n+$/, '')}\n`, 'utf8');
+  return true;
+}
+
+module.exports = { getLimits, imageSysdir, read, repairDisplay, repairKeyboard, save };

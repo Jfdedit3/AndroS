@@ -257,6 +257,7 @@ ipcMain.handle('start-vm', async (_event, avd) => {
   if (!avdSdk) throw new Error(`L’image système de ${avd} est introuvable dans les SDK Android connus. Choisis le SDK qui contient cette image.`);
   sdkPath = avdSdk;
   if (avdConfig.repairDisplay(avd)) send('log', 'Profil d’écran corrigé : les anciennes lignes skin.name et skin.path ont été retirées.');
+  if (avdConfig.repairKeyboard(avd)) send('log', 'Clavier physique du PC activé pour cet AVD. Clique dans la fenêtre Android avant de saisir.');
   const config = avdConfig.read(avd);
   const { emulator } = tools();
   const child = spawn(emulator, ['-avd', avd], {

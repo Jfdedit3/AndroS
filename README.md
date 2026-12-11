@@ -42,3 +42,4 @@ GitHub Actions construit aussi l’installeur sur chaque push vers `main`, pull 
 - ADB installe les APK sur l’émulateur actif.
 - L’image Android, l’émulateur et le JDK sont téléchargés séparément de l’installeur AndroS.
 - Une connexion Google dans le navigateur AndroS ne peut pas ouvrir une session Google dans le système Android invité. Google ne fournit pas d’API publique pour convertir une connexion OAuth du PC en compte système Android; la connexion au Play Store ou à un APK reste à faire dans la VM.
+- Les ROM LineageOS officielles sont publiées pour des modèles d’appareils précis, pas comme images génériques pour l’AVD x86_64. Il existe un build communautaire LineageOS 24 pour PC x86_64 au format ISO; son démarrage demanderait un moteur QEMU distinct de l’émulateur Android actuel.
