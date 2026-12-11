@@ -12,9 +12,11 @@ const coresInput = document.querySelector('#cpu-cores');
 const resolutionSelect = document.querySelector('#resolution');
 const storageSelect = document.querySelector('#storage-gb');
 const saveSettingsButton = document.querySelector('#save-settings');
+const avdHome = document.querySelector('#avd-home');
 const log = document.querySelector('#log');
 let sdkReady = false;
 let running = false;
+let lastStorageMessage = '';
 
 function addLog(message) {
   const line = document.createElement('p');
@@ -49,6 +51,14 @@ function showState(state) {
     if (avds.includes(previousAvd)) avdSelect.value = previousAvd;
   }
   running = !!state.running;
+  if (state.avdHome) {
+    avdHome.textContent = state.avdHome;
+    avdHome.title = state.avdHome;
+  }
+  if (state.avdStorageMessage && state.avdStorageMessage !== lastStorageMessage) {
+    addLog(state.avdStorageMessage);
+    lastStorageMessage = state.avdStorageMessage;
+  }
   if (state.limits) {
     ramInput.max = state.limits.maxRamMb;
     coresInput.max = state.limits.maxCores;

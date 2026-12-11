@@ -11,6 +11,8 @@ AndroS est une application de bureau Windows qui installe son moteur Android au 
 
 Les outils et l’image Android sont téléchargés dans le dossier de données utilisateur AndroS. Les composants Android restent distribués par Google via le SDK Manager; AndroS ne les intègre pas à son installeur. Les licences Android doivent être acceptées avant leur installation. Le JDK est téléchargé séparément auprès de Microsoft pour que l’utilisateur n’ait pas à installer Java ou Android Studio.
 
+Les machines virtuelles et leurs données sont conservées dans `Documents\AndroS\avd`. Au premier lancement de cette version, AndroS déplace les AVD déjà présents dans le dossier Android habituel vers ce dossier Documents, afin de garder leur état sans les recréer.
+
 ## Développement et création de l’installeur
 
 Sur un poste de développement Windows avec Node.js 20 ou plus récent :

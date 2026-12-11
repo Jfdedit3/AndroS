@@ -1,6 +1,7 @@
 const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { provision } = require('./provisioner.cjs');
 const avdConfig = require('./avd-config.cjs');
@@ -10,6 +11,7 @@ let emulatorProcess;
 let sdkPath = '';
 let adbPath = '';
 let provisioning = false;
+let avdStorageMessage = '';
 
 function send(channel, payload) {
   if (window && !window.isDestroyed()) window.webContents.send(channel, payload);
@@ -50,6 +52,73 @@ function managedSdkPath() {
   return path.join(app.getPath('userData'), 'android-sdk');
 }
 
+function rewriteAvdIni(content, avdName, destination) {
+  const values = new Map([
+    ['path', destination],
+    ['path.rel', `${avdName}.avd`]
+  ]);
+  const seen = new Set();
+  const lines = content.split(/\r?\n/).map(line => {
+    const split = line.indexOf('=');
+    if (split < 1) return line;
+    const key = line.slice(0, split).trim();
+    if (!values.has(key)) return line;
+    seen.add(key);
+    return `${key}=${values.get(key)}`;
+  });
+  for (const [key, value] of values) if (!seen.has(key)) lines.push(`${key}=${value}`);
+  return `${lines.join('\n').replace(/\n+$/, '')}\n`;
+}
+
+async function moveAvd(source, destination) {
+  try {
+    await fs.promises.rename(source, destination);
+  } catch (error) {
+    if (error.code !== 'EXDEV') throw error;
+    await fs.promises.cp(source, destination, { recursive: true, errorOnExist: true, force: false });
+    await fs.promises.rm(source, { recursive: true, force: true });
+  }
+}
+
+async function useDocumentsForAvds() {
+  const configuredHome = process.env.ANDROID_AVD_HOME || path.join(os.homedir(), '.android', 'avd');
+  const documentsHome = path.join(app.getPath('documents'), 'AndroS', 'avd');
+  await fs.promises.mkdir(documentsHome, { recursive: true });
+  if (path.resolve(configuredHome).toLowerCase() === path.resolve(documentsHome).toLowerCase()) {
+    process.env.ANDROID_AVD_HOME = documentsHome;
+    return '';
+  }
+  let migrated = [];
+  if (fs.existsSync(configuredHome)) {
+    const iniFiles = (await fs.promises.readdir(configuredHome)).filter(file => file.endsWith('.ini'));
+    for (const iniName of iniFiles) {
+      const avdName = path.basename(iniName, '.ini');
+      if (!/^[\w.-]+$/.test(avdName)) continue;
+      const sourceIni = path.join(configuredHome, iniName);
+      const targetIni = path.join(documentsHome, iniName);
+      if (fs.existsSync(targetIni)) continue;
+      const iniText = await fs.promises.readFile(sourceIni, 'utf8');
+      const storedPath = iniText.match(/^path=(.*)$/m)?.[1]?.trim();
+      const sourceAvd = storedPath || path.join(configuredHome, `${avdName}.avd`);
+      const targetAvd = path.join(documentsHome, `${avdName}.avd`);
+      if (fs.existsSync(sourceAvd)) {
+        if (!fs.existsSync(targetAvd)) await moveAvd(sourceAvd, targetAvd);
+        const configFile = path.join(targetAvd, 'config.ini');
+        if (fs.existsSync(configFile)) {
+          let config = await fs.promises.readFile(configFile, 'utf8');
+          config = config.replace(/^sdcard\.path=.*$/m, `sdcard.path=${path.join(targetAvd, 'sdcard.img')}`);
+          await fs.promises.writeFile(configFile, config, 'utf8');
+        }
+      }
+      await fs.promises.writeFile(targetIni, rewriteAvdIni(iniText, avdName, targetAvd), 'utf8');
+      await fs.promises.rm(sourceIni, { force: true });
+      migrated.push(avdName);
+    }
+  }
+  process.env.ANDROID_AVD_HOME = documentsHome;
+  return migrated.length ? `Machines déplacées dans Documents\\AndroS\\avd : ${migrated.join(', ')}.` : '';
+}
+
 function tools() {
   if (!sdkPath) throw new Error('Le moteur Android n’est pas encore installé. Lance l’installation depuis AndroS.');
   adbPath = path.join(sdkPath, 'platform-tools', 'adb.exe');
@@ -80,7 +149,7 @@ ipcMain.handle('get-state', async (_event, selectedAvd) => {
   const managed = managedSdkPath();
   sdkPath = fs.existsSync(path.join(managed, 'emulator', 'emulator.exe')) ? managed : findSdk();
   const limits = avdConfig.getLimits();
-  if (!sdkPath) return { sdkPath: '', avds: [], running: false, limits };
+  if (!sdkPath) return { sdkPath: '', avds: [], running: false, limits, avdHome: process.env.ANDROID_AVD_HOME, avdStorageMessage };
   try {
     const { emulator } = tools();
     const output = await run(emulator, ['-list-avds'], 15000, { ...process.env, ANDROID_SDK_ROOT: sdkPath, ANDROID_HOME: sdkPath });
@@ -89,9 +158,9 @@ ipcMain.handle('get-state', async (_event, selectedAvd) => {
     if (selectedAvd && avds.includes(selectedAvd)) {
       try { config = avdConfig.read(selectedAvd); } catch { /* The AVD may be incomplete while being provisioned. */ }
     }
-    return { sdkPath, avds, running: !!emulatorProcess, limits, config };
+    return { sdkPath, avds, running: !!emulatorProcess, limits, config, avdHome: process.env.ANDROID_AVD_HOME, avdStorageMessage };
   } catch (error) {
-    return { sdkPath, avds: [], running: !!emulatorProcess, limits, error: error.message };
+    return { sdkPath, avds: [], running: !!emulatorProcess, limits, error: error.message, avdHome: process.env.ANDROID_AVD_HOME, avdStorageMessage };
   }
 });
 
@@ -192,7 +261,16 @@ ipcMain.handle('install-apk', async () => {
   return true;
 });
 
-app.whenReady().then(createWindow);
+app.whenReady().then(async () => {
+  const originalAvdHome = process.env.ANDROID_AVD_HOME || path.join(os.homedir(), '.android', 'avd');
+  try {
+    avdStorageMessage = await useDocumentsForAvds();
+  } catch (error) {
+    process.env.ANDROID_AVD_HOME = originalAvdHome;
+    avdStorageMessage = `Migration vers Documents impossible; les machines restent dans ${originalAvdHome}. ${error.message}`;
+  }
+  createWindow();
+});
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
