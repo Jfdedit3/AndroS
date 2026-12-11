@@ -28,16 +28,19 @@
       <div class="controls"><label for="avd-select">Appareil virtuel</label><select id="avd-select"><option value="">Aucun AVD trouvé</option></select><button id="refresh" class="secondary">Actualiser</button></div>
       <p class="hint avd-location">Données de la VM : <code id="avd-home">Documents\AndroS\avd</code></p>
       <p class="hint keyboard-hint">Le clavier physique est activé. Clique dans la fenêtre Android pour saisir avec le clavier du PC.</p>
+      <div class="acceleration-row"><span class="hint">Accélération de la virtualisation Windows</span><button id="check-acceleration" class="secondary" type="button">Vérifier</button></div>
       <div class="actions"><button id="start" class="primary">Démarrer la VM</button><button id="stop" class="secondary" disabled>Arrêter</button></div>
       <details class="vm-settings">
         <summary>Paramètres Android</summary>
         <div class="settings-grid">
+          <label>Profil<select id="performance-profile"><option value="custom">Personnalisé</option><option value="games">Jeux</option></select></label>
           <label>RAM (Mo)<input id="ram-mb" type="number" min="1024" max="16384" step="512" value="4096"></label>
           <label>Cœurs CPU<input id="cpu-cores" type="number" min="1" max="16" step="1" value="4"></label>
           <label>Résolution<select id="resolution"><option value="720x1280@320">720 × 1280</option><option value="1080x1920@420" selected>1080 × 1920</option><option value="1440x2560@560">1440 × 2560</option></select></label>
           <label>Stockage de la VM<select id="storage-gb"><option value="8">8 Go</option><option value="16">16 Go</option><option value="32">32 Go</option><option value="64">64 Go</option></select></label>
+          <label>Rendu graphique<select id="gpu-mode"><option value="auto">Automatique</option><option value="host">GPU du PC (accéléré)</option><option value="swiftshader_indirect">Logiciel (compatibilité)</option></select></label>
         </div>
-        <div class="settings-footer"><p class="hint">Les changements prennent effet au prochain démarrage de la VM.</p><button id="save-settings" class="secondary" disabled>Appliquer</button></div>
+        <div class="settings-footer"><p class="hint">Le profil Jeux propose 720p, 4 Go de RAM, jusqu’à 4 cœurs et le GPU du PC. Modifie ces valeurs selon ton matériel. Les changements prennent effet au prochain démarrage.</p><button id="save-settings" class="secondary" disabled>Appliquer</button></div>
       </details>
     </section>
 

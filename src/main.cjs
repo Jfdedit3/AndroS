@@ -38,6 +38,31 @@ function run(executable, args, timeout = 15000, env = process.env) {
   });
 }
 
+function checkAcceleration(emulator, env) {
+  return new Promise(resolve => {
+    const child = spawn(emulator, ['-accel-check'], { windowsHide: true, env });
+    let output = '';
+    let settled = false;
+    const finish = result => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(result);
+    };
+    const timer = setTimeout(() => {
+      child.kill();
+      finish({ available: false, details: 'Délai dépassé pendant la vérification.' });
+    }, 15000);
+    child.stdout.on('data', chunk => { output += chunk.toString(); });
+    child.stderr.on('data', chunk => { output += chunk.toString(); });
+    child.once('error', error => finish({ available: false, details: error.message }));
+    child.once('close', code => {
+      const details = output.trim().replace(/\s+/g, ' ') || `La commande s’est terminée avec le code ${code}.`;
+      finish({ available: /installed and usable|is usable/i.test(details), details });
+    });
+  });
+}
+
 async function reportGuestDataSize(adb, expectedGb, env) {
   for (let attempt = 0; attempt < 120; attempt += 1) {
     if (!emulatorProcess) return;
@@ -219,6 +244,11 @@ ipcMain.handle('get-state', async (_event, selectedAvd) => {
 
 ipcMain.handle('get-avd-config', (_event, name) => avdConfig.read(name));
 
+ipcMain.handle('check-acceleration', async () => {
+  const { emulator } = tools();
+  return checkAcceleration(emulator, { ...process.env, ANDROID_SDK_ROOT: sdkPath, ANDROID_HOME: sdkPath });
+});
+
 ipcMain.handle('save-avd-config', (_event, name, config) => {
   if (emulatorProcess) throw new Error('Arrête la VM avant de modifier ses paramètres.');
   return avdConfig.save(name, config);
@@ -268,7 +298,7 @@ ipcMain.handle('start-vm', async (_event, avd) => {
   if (avdConfig.repairKeyboard(avd)) send('log', 'Clavier physique du PC activé pour cet AVD. Clique dans la fenêtre Android avant de saisir.');
   const config = avdConfig.read(avd);
   const { emulator } = tools();
-  const child = spawn(emulator, ['-avd', avd], {
+  const child = spawn(emulator, ['-avd', avd, '-gpu', config.gpuMode], {
     windowsHide: false,
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, ANDROID_SDK_ROOT: sdkPath, ANDROID_HOME: sdkPath }

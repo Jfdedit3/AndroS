@@ -12,11 +12,14 @@ const coresInput = document.querySelector('#cpu-cores');
 const resolutionSelect = document.querySelector('#resolution');
 const storageSelect = document.querySelector('#storage-gb');
 const saveSettingsButton = document.querySelector('#save-settings');
+const profileSelect = document.querySelector('#performance-profile');
+const gpuModeSelect = document.querySelector('#gpu-mode');
 const avdHome = document.querySelector('#avd-home');
 const log = document.querySelector('#log');
 let sdkReady = false;
 let running = false;
 let lastStorageMessage = '';
+let deviceLimits = { maxRamMb: 4096, maxCores: 4 };
 
 function addLog(message) {
   const line = document.createElement('p');
@@ -60,6 +63,7 @@ function showState(state) {
     lastStorageMessage = state.avdStorageMessage;
   }
   if (state.limits) {
+    deviceLimits = state.limits;
     ramInput.max = state.limits.maxRamMb;
     coresInput.max = state.limits.maxCores;
   }
@@ -81,6 +85,8 @@ function setAvdConfig(config) {
   coresInput.value = config.cores;
   if ([...resolutionSelect.options].some(option => option.value === config.resolution)) resolutionSelect.value = config.resolution;
   if ([...storageSelect.options].some(option => Number(option.value) === config.storageGb)) storageSelect.value = String(config.storageGb);
+  if ([...gpuModeSelect.options].some(option => option.value === config.gpuMode)) gpuModeSelect.value = config.gpuMode;
+  profileSelect.value = config.performanceProfile || 'custom';
 }
 
 async function loadAvdConfig() {
@@ -120,11 +126,36 @@ saveSettingsButton.addEventListener('click', async () => {
       ramMb: Number(ramInput.value),
       cores: Number(coresInput.value),
       resolution: resolutionSelect.value,
-      storageGb: Number(storageSelect.value)
+      storageGb: Number(storageSelect.value),
+      gpuMode: gpuModeSelect.value,
+      performanceProfile: profileSelect.value
     });
     setAvdConfig(config);
     addLog('Paramètres de la VM enregistrés.');
   } catch (error) { addLog(error.message); }
+});
+profileSelect.addEventListener('change', () => {
+  if (profileSelect.value !== 'games') return;
+  ramInput.value = Math.min(4096, deviceLimits.maxRamMb);
+  coresInput.value = Math.min(4, deviceLimits.maxCores);
+  resolutionSelect.value = '720x1280@320';
+  gpuModeSelect.value = 'host';
+});
+for (const input of [ramInput, coresInput, resolutionSelect, storageSelect, gpuModeSelect]) {
+  input.addEventListener(input.tagName === 'INPUT' ? 'input' : 'change', () => {
+    profileSelect.value = 'custom';
+  });
+}
+document.querySelector('#check-acceleration').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    const result = await window.andros.checkAcceleration();
+    addLog(result.available
+      ? `Virtualisation matérielle disponible : ${result.details}`
+      : `Virtualisation matérielle indisponible : ${result.details} Vérifie VT-x/AMD-V dans l’UEFI et la fonctionnalité Windows Hypervisor Platform.`);
+  } catch (error) { addLog(error.message); }
+  finally { button.disabled = false; }
 });
 startButton.addEventListener('click', async () => {
   try {

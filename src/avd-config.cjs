@@ -4,6 +4,8 @@ const path = require('node:path');
 
 const RESOLUTIONS = new Set(['720x1280@320', '1080x1920@420', '1440x2560@560']);
 const STORAGE_GB = new Set([8, 16, 32, 64]);
+const GPU_MODES = new Set(['auto', 'host', 'swiftshader_indirect']);
+const PERFORMANCE_PROFILES = new Set(['custom', 'games']);
 
 function avdHome() {
   return process.env.ANDROID_AVD_HOME || path.join(os.homedir(), '.android', 'avd');
@@ -53,7 +55,9 @@ function read(name) {
     ramMb: Number.parseInt(props.get('hw.ramSize'), 10) || 4096,
     cores: Number.parseInt(props.get('hw.cpu.ncore'), 10) || 4,
     resolution: `${width}x${height}@${density}`,
-    storageGb: diskGb
+    storageGb: diskGb,
+    gpuMode: props.get('hw.gpu.mode') || 'auto',
+    performanceProfile: props.get('andros.performanceProfile') || 'custom'
   };
 }
 
@@ -67,6 +71,8 @@ function save(name, value) {
   const ramMb = Number(value.ramMb);
   const cores = Number(value.cores);
   const storageGb = Number(value.storageGb);
+  const gpuMode = value.gpuMode || 'auto';
+  const performanceProfile = value.performanceProfile || 'custom';
   const resolution = value.resolution;
   if (!Number.isInteger(ramMb) || ramMb < 1024 || ramMb > limits.maxRamMb || ramMb % 512 !== 0) {
     throw new Error(`RAM invalide. Choisis une valeur entre 1 024 et ${limits.maxRamMb} Mo, par pas de 512 Mo.`);
@@ -76,6 +82,8 @@ function save(name, value) {
   }
   if (!STORAGE_GB.has(storageGb)) throw new Error('Capacité de stockage non prise en charge.');
   if (!RESOLUTIONS.has(resolution)) throw new Error('Résolution non prise en charge.');
+  if (!GPU_MODES.has(gpuMode)) throw new Error('Mode graphique non pris en charge.');
+  if (!PERFORMANCE_PROFILES.has(performanceProfile)) throw new Error('Profil de performance non pris en charge.');
 
   const [dimensions, density] = resolution.split('@');
   const [width, height] = dimensions.split('x');
@@ -85,7 +93,10 @@ function save(name, value) {
     ['hw.lcd.width', width],
     ['hw.lcd.height', height],
     ['hw.lcd.density', density],
-    ['disk.dataPartition.size', `${storageGb}G`]
+    ['disk.dataPartition.size', `${storageGb}G`],
+    ['hw.gpu.enabled', 'yes'],
+    ['hw.gpu.mode', gpuMode],
+    ['andros.performanceProfile', performanceProfile]
   ]);
   const lines = readIni(config);
   const written = new Set();
