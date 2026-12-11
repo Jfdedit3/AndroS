@@ -13,6 +13,8 @@ Les outils et l’image Android sont téléchargés dans le dossier de données 
 
 Les machines virtuelles et leurs données sont conservées dans `Documents\AndroS\avd`. Au premier lancement de cette version, AndroS déplace les AVD déjà présents dans le dossier Android habituel vers ce dossier Documents, afin de garder leur état sans les recréer.
 
+Pour démarrer un AVD, AndroS recherche automatiquement l’image système dans les SDK Android installés et utilise le SDK correspondant.
+
 ## Développement et création de l’installeur
 
 Sur un poste de développement Windows avec Node.js 20 ou plus récent :

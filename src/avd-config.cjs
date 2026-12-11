@@ -57,6 +57,10 @@ function read(name) {
   };
 }
 
+function imageSysdir(name) {
+  return parseIni(readIni(avdConfigPath(name))).get('image.sysdir.1') || '';
+}
+
 function save(name, value) {
   const config = avdConfigPath(name);
   const limits = getLimits();
@@ -113,4 +117,4 @@ function repairDisplay(name) {
   return true;
 }
 
-module.exports = { getLimits, read, repairDisplay, save };
+module.exports = { getLimits, imageSysdir, read, repairDisplay, save };

@@ -9,6 +9,7 @@ const avdConfig = require('./avd-config.cjs');
 let window;
 let emulatorProcess;
 let sdkPath = '';
+let preferredSdkPath = '';
 let adbPath = '';
 let provisioning = false;
 let avdStorageMessage = '';
@@ -37,15 +38,38 @@ function run(executable, args, timeout = 15000, env = process.env) {
   });
 }
 
-function findSdk() {
+function sdkCandidates() {
   const candidates = [
+    preferredSdkPath,
+    sdkPath,
     process.env.ANDROID_SDK_ROOT,
     process.env.ANDROID_HOME,
+    managedSdkPath(),
     process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Android', 'Sdk'),
     process.env.USERPROFILE && path.join(process.env.USERPROFILE, 'AppData', 'Local', 'Android', 'Sdk')
   ].filter(Boolean);
-  return candidates.find(candidate => fs.existsSync(path.join(candidate, 'platform-tools', 'adb.exe'))
-    && fs.existsSync(path.join(candidate, 'emulator', 'emulator.exe'))) || '';
+  return [...new Set(candidates.map(candidate => path.resolve(candidate)))].filter(candidate =>
+    fs.existsSync(path.join(candidate, 'platform-tools', 'adb.exe'))
+    && fs.existsSync(path.join(candidate, 'emulator', 'emulator.exe')));
+}
+
+function findSdk() {
+  return sdkCandidates()[0] || '';
+}
+
+function findSdkForAvd(avd) {
+  const imageSysdir = avdConfig.imageSysdir(avd);
+  const candidates = sdkCandidates();
+  if (!imageSysdir) return candidates[0] || '';
+  for (const candidate of candidates) {
+    const imagePath = path.isAbsolute(imageSysdir)
+      ? path.resolve(imageSysdir)
+      : path.resolve(candidate, imageSysdir.replace(/^[/\\]+/, ''));
+    const relative = path.relative(candidate, imagePath);
+    const isInsideSdk = relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+    if (isInsideSdk && fs.existsSync(imagePath)) return candidate;
+  }
+  return '';
 }
 
 function managedSdkPath() {
@@ -156,6 +180,8 @@ ipcMain.handle('get-state', async (_event, selectedAvd) => {
     const avds = output ? output.split(/\r?\n/).filter(Boolean) : [];
     let config = null;
     if (selectedAvd && avds.includes(selectedAvd)) {
+      const selectedSdk = findSdkForAvd(selectedAvd);
+      if (selectedSdk) sdkPath = selectedSdk;
       try { config = avdConfig.read(selectedAvd); } catch { /* The AVD may be incomplete while being provisioned. */ }
     }
     return { sdkPath, avds, running: !!emulatorProcess, limits, config, avdHome: process.env.ANDROID_AVD_HOME, avdStorageMessage };
@@ -196,6 +222,7 @@ ipcMain.handle('choose-sdk', async () => {
   if (!fs.existsSync(path.join(candidate, 'platform-tools', 'adb.exe')) || !fs.existsSync(path.join(candidate, 'emulator', 'emulator.exe'))) {
     throw new Error('Ce dossier ne contient pas platform-tools\\adb.exe et emulator\\emulator.exe.');
   }
+  preferredSdkPath = candidate;
   sdkPath = candidate;
   return {
     sdkPath,
@@ -207,6 +234,9 @@ ipcMain.handle('choose-sdk', async () => {
 ipcMain.handle('start-vm', async (_event, avd) => {
   if (!avd || typeof avd !== 'string') throw new Error('Choisis un appareil virtuel.');
   if (emulatorProcess) throw new Error('Une machine virtuelle est déjà démarrée.');
+  const avdSdk = findSdkForAvd(avd);
+  if (!avdSdk) throw new Error(`L’image système de ${avd} est introuvable dans les SDK Android connus. Choisis le SDK qui contient cette image.`);
+  sdkPath = avdSdk;
   if (avdConfig.repairDisplay(avd)) send('log', 'Profil d’écran corrigé : les anciennes lignes skin.name et skin.path ont été retirées.');
   const config = avdConfig.read(avd);
   const { emulator } = tools();
@@ -234,7 +264,7 @@ ipcMain.handle('start-vm', async (_event, avd) => {
     }
     send('vm-exit', { code, signal, error: reason || null });
   });
-  send('log', `Démarrage de ${avd} avec un disque de données de ${config.storageGb} Go…`);
+  send('log', `Démarrage de ${avd} depuis ${sdkPath} avec un disque de données de ${config.storageGb} Go…`);
   return true;
 });
 
