@@ -5,7 +5,7 @@
   "main": "src/main.cjs",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win nsis"
+    "dist:win": "electron-builder --win nsis --publish never"
   },
   "dependencies": {
     "extract-zip": "^2.0.1"
