@@ -14,6 +14,7 @@ const storageSelect = document.querySelector('#storage-gb');
 const saveSettingsButton = document.querySelector('#save-settings');
 const profileSelect = document.querySelector('#performance-profile');
 const gpuModeSelect = document.querySelector('#gpu-mode');
+const detectHardwareButton = document.querySelector('#detect-hardware');
 const avdHome = document.querySelector('#avd-home');
 const log = document.querySelector('#log');
 let sdkReady = false;
@@ -34,6 +35,7 @@ function refreshButtons() {
   stopButton.disabled = !running;
   installButton.disabled = !sdkReady || !running;
   saveSettingsButton.disabled = !sdkReady || running || !avdSelect.value;
+  detectHardwareButton.disabled = !sdkReady || running || !avdSelect.value;
   vmStatus.textContent = running ? 'En marche' : 'Arrêtée';
   vmStatus.classList.toggle('online', running);
 }
@@ -156,6 +158,24 @@ document.querySelector('#check-acceleration').addEventListener('click', async ev
       : `Virtualisation matérielle indisponible : ${result.details} Vérifie VT-x/AMD-V dans l’UEFI et la fonctionnalité Windows Hypervisor Platform.`);
   } catch (error) { addLog(error.message); }
   finally { button.disabled = false; }
+});
+detectHardwareButton.addEventListener('click', async () => {
+  detectHardwareButton.disabled = true;
+  detectHardwareButton.textContent = 'Analyse du PC…';
+  try {
+    const hardware = await window.andros.detectHardware();
+    const config = await window.andros.saveAvdConfig(avdSelect.value, {
+      ...hardware.recommendation,
+      storageGb: Number(storageSelect.value)
+    });
+    setAvdConfig(config);
+    const graphics = hardware.gpuModels.length ? hardware.gpuModels.join(', ') : 'GPU non identifié';
+    addLog(`PC détecté : ${hardware.cpuModel}, ${hardware.logicalCores} threads, ${(hardware.totalRamMb / 1024).toFixed(1)} Go RAM, ${graphics}. Profil appliqué : ${config.ramMb} Mo, ${config.cores} cœurs, ${config.resolution.startsWith('720') ? '720p' : '1080p'}, GPU ${config.gpuMode}.`);
+  } catch (error) { addLog(error.message); }
+  finally {
+    detectHardwareButton.textContent = 'Détecter et régler';
+    refreshButtons();
+  }
 });
 startButton.addEventListener('click', async () => {
   try {

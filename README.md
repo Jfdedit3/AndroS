@@ -38,6 +38,7 @@ GitHub Actions construit aussi l’installeur sur chaque push vers `main`, pull 
 
 - L’installation automatique crée un AVD Android 15 officiel (Google APIs, x86_64). Elle ne permet pas encore de choisir une ROM personnalisée.
 - Les paramètres de la VM comprennent la RAM, le nombre de cœurs CPU, la résolution, la capacité de stockage et le moteur graphique. Le profil Jeux applique un préréglage ajustable en 720p avec le GPU hôte.
+- La détection du PC lit le processeur, la RAM et le nom des cartes graphiques sous Windows, puis sélectionne et enregistre des réglages AVD en fonction des ressources détectées.
 - Le bouton de vérification lance le diagnostic officiel `emulator -accel-check`; la virtualisation CPU doit être activée dans l’UEFI et un hyperviseur Windows compatible doit être disponible.
 - Le profil Jeux peut améliorer le rendu lorsque l’accélération graphique fonctionne, mais les performances restent tributaires du GPU, du pilote et du jeu. L’option Automatique ou le moteur logiciel restent disponibles en cas de problème avec le GPU hôte.
 - ADB installe les APK sur l’émulateur actif.

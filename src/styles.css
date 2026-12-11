@@ -5,3 +5,4 @@
 .keyboard-hint{margin:-9px 0 14px}
 .acceleration-row{display:flex;align-items:center;justify-content:space-between;margin:-4px 0 14px;padding:9px 11px;background:#111419;border-radius:8px}.acceleration-row .hint{margin:0}
 .settings-grid{grid-template-columns:repeat(3,minmax(100px,1fr))}
+.hardware-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px}.hardware-row .hint{margin:0}

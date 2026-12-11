@@ -63,6 +63,35 @@ function checkAcceleration(emulator, env) {
   });
 }
 
+async function detectHardware() {
+  const cpuModel = os.cpus()[0]?.model?.trim() || 'Processeur inconnu';
+  const logicalCores = Math.max(1, os.availableParallelism());
+  const totalRamMb = Math.floor(os.totalmem() / (1024 * 1024));
+  let gpuModels = [];
+  if (process.platform === 'win32') {
+    try {
+      const output = await run('powershell.exe', [
+        '-NoProfile', '-NonInteractive', '-Command',
+        'Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name }'
+      ], 15000);
+      gpuModels = output.split(/\r?\n/).map(name => name.trim()).filter(Boolean);
+    } catch { /* GPU details are optional; retain CPU/RAM detection. */ }
+  }
+  const limits = avdConfig.getLimits();
+  const desiredRam = totalRamMb >= 12 * 1024 ? 6144 : totalRamMb >= 8 * 1024 ? 4096 : totalRamMb >= 6 * 1024 ? 3072 : 2048;
+  const ramMb = Math.max(1024, Math.min(desiredRam, limits.maxRamMb));
+  const cores = Math.max(1, Math.min(4, logicalCores - 2));
+  const hasDedicatedGpu = gpuModels.some(name => /NVIDIA GeForce|Radeon RX|Intel Arc/i.test(name));
+  const recommendation = {
+    ramMb,
+    cores,
+    resolution: hasDedicatedGpu ? '1080x1920@420' : '720x1280@320',
+    gpuMode: gpuModels.length ? 'host' : 'auto',
+    performanceProfile: 'games'
+  };
+  return { cpuModel, logicalCores, totalRamMb, gpuModels, recommendation };
+}
+
 async function reportGuestDataSize(adb, expectedGb, env) {
   for (let attempt = 0; attempt < 120; attempt += 1) {
     if (!emulatorProcess) return;
@@ -248,6 +277,8 @@ ipcMain.handle('check-acceleration', async () => {
   const { emulator } = tools();
   return checkAcceleration(emulator, { ...process.env, ANDROID_SDK_ROOT: sdkPath, ANDROID_HOME: sdkPath });
 });
+
+ipcMain.handle('detect-hardware', () => detectHardware());
 
 ipcMain.handle('save-avd-config', (_event, name, config) => {
   if (emulatorProcess) throw new Error('Arrête la VM avant de modifier ses paramètres.');

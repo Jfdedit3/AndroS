@@ -40,6 +40,7 @@
           <label>Stockage de la VM<select id="storage-gb"><option value="8">8 Go</option><option value="16">16 Go</option><option value="32">32 Go</option><option value="64">64 Go</option></select></label>
           <label>Rendu graphique<select id="gpu-mode"><option value="auto">Automatique</option><option value="host">GPU du PC (accéléré)</option><option value="swiftshader_indirect">Logiciel (compatibilité)</option></select></label>
         </div>
+        <div class="hardware-row"><p class="hint">Détecte CPU, RAM et GPU pour choisir les paramètres de cet AVD.</p><button id="detect-hardware" class="secondary" type="button" disabled>Détecter et régler</button></div>
         <div class="settings-footer"><p class="hint">Le profil Jeux propose 720p, 4 Go de RAM, jusqu’à 4 cœurs et le GPU du PC. Modifie ces valeurs selon ton matériel. Les changements prennent effet au prochain démarrage.</p><button id="save-settings" class="secondary" disabled>Appliquer</button></div>
       </details>
     </section>
