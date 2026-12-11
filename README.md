@@ -14,6 +14,8 @@ Les outils et l’image Android sont téléchargés dans `%APPDATA%\andros-vm`. 
 
 Les paramètres comprennent la RAM, les cœurs CPU, la résolution, le stockage et le rendu GPU. Le profil Jeux applique un réglage de départ modifiable. La détection du PC lit le processeur, la RAM et les GPU sous Windows et applique des paramètres adaptés à l’AVD sélectionné. Le diagnostic d’accélération lance `emulator -accel-check`.
 
+Le profil initial privilégie la stabilité : 2 Go de RAM, 2 cœurs, 720p et rendu GPU automatique. Au démarrage, AndroS borne aussi la RAM et les cœurs alloués afin de laisser des ressources à Windows.
+
 L’accélération dépend de la virtualisation CPU activée dans l’UEFI, d’un hyperviseur Windows compatible et des pilotes graphiques. Le GPU hôte peut être remplacé par Automatique ou le rendu logiciel en cas d’incompatibilité.
 
 ## Développement

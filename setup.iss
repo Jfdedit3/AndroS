@@ -1,5 +1,5 @@
 #define AppName "AndroS"
-#define AppVersion "0.2.0"
+#define AppVersion "0.2.1"
 #define AppExe "andros.exe"
 
 [Setup]

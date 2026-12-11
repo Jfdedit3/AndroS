@@ -1,5 +1,5 @@
 #[cfg(target_os = "windows")]
-use std::process::Command;
+use crate::process::hidden_command;
 use std::{
     collections::{BTreeMap, HashSet},
     fs,
@@ -23,11 +23,11 @@ pub struct AvdConfig {
 impl Default for AvdConfig {
     fn default() -> Self {
         Self {
-            ram_mb: 4096,
-            cores: 4,
-            width: 1080,
-            height: 1920,
-            density: 420,
+            ram_mb: 2048,
+            cores: 2,
+            width: 720,
+            height: 1280,
+            density: 320,
             storage_gb: 8,
             gpu_mode: "auto".into(),
             performance_profile: "custom".into(),
@@ -209,16 +209,28 @@ pub fn save(name: &str, cfg: &AvdConfig) -> Result<AvdConfig, String> {
 }
 
 pub fn limits() -> (u32, u32) {
-    let max_ram = (system_memory_mb() * 3 / 4 / 512) * 512;
+    let total_ram = system_memory_mb();
+    let reserved_ram = if total_ram >= 16 * 1024 {
+        8 * 1024
+    } else if total_ram >= 8 * 1024 {
+        5 * 1024
+    } else if total_ram >= 6 * 1024 {
+        3 * 1024
+    } else {
+        total_ram / 2
+    };
+    let max_ram = (total_ram.saturating_sub(reserved_ram) / 512) * 512;
     let cores = std::thread::available_parallelism()
         .map(|n| n.get() as u32)
-        .unwrap_or(1);
+        .unwrap_or(1)
+        .saturating_sub(1)
+        .max(1);
     (max_ram.max(1024), cores.max(1))
 }
 
 fn system_memory_mb() -> u32 {
     #[cfg(target_os = "windows")]
-    if let Ok(out) = Command::new("powershell.exe")
+    if let Ok(out) = hidden_command("powershell.exe")
         .args([
             "-NoProfile",
             "-NonInteractive",
@@ -248,6 +260,13 @@ fn system_memory_mb() -> u32 {
     8192
 }
 
-pub fn prepare_for_start(name: &str, cfg: &AvdConfig) -> Result<(), String> {
-    save(name, cfg).map(|_| ())
+pub fn prepare_for_start(name: &str, cfg: &AvdConfig) -> Result<AvdConfig, String> {
+    let (max_ram, max_cores) = limits();
+    let mut safe = cfg.clone();
+    safe.ram_mb = safe.ram_mb.min(max_ram).max(1024);
+    safe.cores = safe.cores.min(max_cores).max(1);
+    if safe.performance_profile == "games" && safe.gpu_mode == "host" {
+        safe.gpu_mode = "auto".into();
+    }
+    save(name, &safe)
 }

@@ -1,4 +1,5 @@
 use crate::app::Event;
+use crate::process::{hidden_command, hide_command_window};
 use std::{
     fs::{self, File},
     io::{Read, Write},
@@ -80,6 +81,7 @@ fn run_streaming(
     tx: &Sender<Event>,
 ) -> Result<String, String> {
     command.stdout(Stdio::piped()).stderr(Stdio::piped());
+    hide_command_window(command);
     if input.is_some() {
         command.stdin(Stdio::piped());
     }
@@ -223,7 +225,7 @@ pub fn provision(tx: &Sender<Event>) -> Result<PathBuf, String> {
         tx,
         "Installation de l’émulateur et de l’image Android 15 (plusieurs Go)…",
     );
-    let mut install = Command::new(&android_cli);
+    let mut install = hidden_command(&android_cli);
     install
         .args([
             format!("--sdk={}", sdk.display()),
@@ -249,7 +251,7 @@ pub fn provision(tx: &Sender<Event>) -> Result<PathBuf, String> {
             .join("latest")
             .join("lib")
             .join("avdmanager-classpath.jar");
-        let mut create = Command::new(&java);
+        let mut create = hidden_command(&java);
         create
             .args([
                 format!(

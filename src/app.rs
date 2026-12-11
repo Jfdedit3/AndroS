@@ -1,11 +1,12 @@
 use crate::{
     avd::{self, AvdConfig},
+    process::hidden_command,
     provision,
 };
 use eframe::egui;
 use std::{
     path::PathBuf,
-    process::{Child, Command, Stdio},
+    process::{Child, Stdio},
     sync::mpsc::{self, Receiver, Sender},
     thread,
     time::Duration,
@@ -86,7 +87,7 @@ impl AndroSApp {
         let sdk = self.sdk.clone().or_else(provision::find_sdk);
         self.spawn_job(move |tx| {
             let names = if let Some(ref path) = sdk {
-                let mut cmd = Command::new(path.join("emulator").join("emulator.exe"));
+                let mut cmd = hidden_command(path.join("emulator").join("emulator.exe"));
                 cmd.arg("-list-avds");
                 for (k, v) in provision::avd_environment(path) {
                     cmd.env(k, v);
@@ -201,7 +202,7 @@ impl AndroSApp {
         self.busy = true;
         self.spawn_job(move |tx| {
             let emulator = sdk.join("emulator").join("emulator.exe");
-            match Command::new(emulator).arg("-accel-check").output() {
+            match hidden_command(emulator).arg("-accel-check").output() {
                 Ok(output) => {
                     let text = format!(
                         "{} {}",
@@ -244,13 +245,26 @@ impl AndroSApp {
         let sdk = resolve_sdk_for_avd(&name, sdk);
         self.log(format!("Démarrage de {name}…"));
         self.spawn_job(move |tx| {
-            if let Err(error) = avd::prepare_for_start(&name, &config) {
-                let _ = tx.send(Event::Error(error));
-                let _ = tx.send(Event::Done);
-                return;
+            let requested = config.clone();
+            let config = match avd::prepare_for_start(&name, &config) {
+                Ok(config) => config,
+                Err(error) => {
+                    let _ = tx.send(Event::Error(error));
+                    let _ = tx.send(Event::Done);
+                    return;
+                }
+            };
+            if config.ram_mb != requested.ram_mb
+                || config.cores != requested.cores
+                || config.gpu_mode != requested.gpu_mode
+            {
+                let _ = tx.send(Event::Log(format!(
+                    "Réglages limités pour préserver Windows : {} Mo RAM, {} cœurs, GPU {}.",
+                    config.ram_mb, config.cores, config.gpu_mode
+                )));
             }
             let emulator = sdk.join("emulator").join("emulator.exe");
-            let mut cmd = Command::new(emulator);
+            let mut cmd = hidden_command(emulator);
             cmd.arg("-avd").arg(&name).arg("-gpu").arg(&config.gpu_mode);
             for (k, v) in provision::avd_environment(&sdk) {
                 cmd.env(k, v);
@@ -284,7 +298,7 @@ impl AndroSApp {
         self.busy = true;
         self.spawn_job(move |tx| {
             let adb = sdk.join("platform-tools").join("adb.exe");
-            let mut cmd = Command::new(adb);
+            let mut cmd = hidden_command(adb);
             cmd.args(["-e", "emu", "kill"]);
             for (k, v) in provision::avd_environment(&sdk) {
                 cmd.env(k, v);
@@ -322,7 +336,7 @@ impl AndroSApp {
         };
         self.busy = true;
         self.spawn_job(move |tx| {
-            let mut cmd = Command::new(sdk.join("platform-tools").join("adb.exe"));
+            let mut cmd = hidden_command(sdk.join("platform-tools").join("adb.exe"));
             cmd.args(["-e", "install", "-r"]).arg(&file);
             for (k, v) in provision::avd_environment(&sdk) {
                 cmd.env(k, v);
@@ -569,7 +583,7 @@ impl AndroSApp {
                     if ui
                         .selectable_label(
                             self.config.performance_profile == "games",
-                            "Jeux (GPU hôte)",
+                            "Jeux (GPU automatique)",
                         )
                         .clicked()
                     {
@@ -580,7 +594,7 @@ impl AndroSApp {
                         self.config.width = 720;
                         self.config.height = 1280;
                         self.config.density = 320;
-                        self.config.gpu_mode = "host".into();
+                        self.config.gpu_mode = "auto".into();
                     }
                 });
         });
@@ -786,7 +800,7 @@ fn chrono_like_time() -> String {
 }
 
 fn list_avds(sdk: &PathBuf) -> Result<Vec<String>, String> {
-    let mut command = Command::new(sdk.join("emulator").join("emulator.exe"));
+    let mut command = hidden_command(sdk.join("emulator").join("emulator.exe"));
     command.arg("-list-avds");
     for (k, v) in provision::avd_environment(sdk) {
         command.env(k, v);
@@ -832,7 +846,7 @@ fn resolve_sdk_for_avd(name: &str, fallback: PathBuf) -> PathBuf {
 }
 
 fn run_powershell(command: &str) -> String {
-    Command::new("powershell.exe")
+    hidden_command("powershell.exe")
         .args(["-NoProfile", "-NonInteractive", "-Command", command])
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -895,7 +909,7 @@ fn recommend(hw: &Hardware) -> AvdConfig {
         height: if dedicated { 1920 } else { 1280 },
         density: if dedicated { 420 } else { 320 },
         storage_gb: 8,
-        gpu_mode: if hw.gpus.is_empty() { "auto" } else { "host" }.into(),
+        gpu_mode: "auto".into(),
         performance_profile: "games".into(),
     }
 }
@@ -903,8 +917,8 @@ fn recommend(hw: &Hardware) -> AvdConfig {
 fn report_data_size(sdk: &PathBuf, expected: u32, tx: Sender<Event>) {
     let adb = sdk.join("platform-tools").join("adb.exe");
     let env = provision::avd_environment(sdk);
-    for _ in 0..120 {
-        let mut command = Command::new(&adb);
+    for _ in 0..60 {
+        let mut command = hidden_command(&adb);
         command.args(["-e", "shell", "getprop", "sys.boot_completed"]);
         for (k, v) in &env {
             command.env(k, v);
@@ -917,9 +931,9 @@ fn report_data_size(sdk: &PathBuf, expected: u32, tx: Sender<Event>) {
         {
             break;
         }
-        thread::sleep(Duration::from_secs(1));
+        thread::sleep(Duration::from_secs(2));
     }
-    let mut command = Command::new(&adb);
+    let mut command = hidden_command(&adb);
     command.args(["-e", "shell", "df", "-k", "/data"]);
     for (k, v) in env {
         command.env(k, v);

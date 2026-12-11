@@ -2,6 +2,7 @@
 
 mod app;
 mod avd;
+mod process;
 mod provision;
 
 fn main() -> eframe::Result<()> {
