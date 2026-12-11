@@ -4,10 +4,11 @@ AndroS est une application Windows native écrite en Rust. Elle installe le mote
 
 ## Utilisation
 
-1. Télécharger `andros.exe` depuis l’artefact du workflow GitHub Actions.
-2. Lancer l’exécutable, accepter les licences Android et cliquer sur **Installer la VM**.
-3. Attendre le téléchargement du JDK 17 de Microsoft, des outils Android, de l’émulateur et de l’image Android 15 x86_64. Prévoir plusieurs Go d’espace libre.
-4. Démarrer l’AVD depuis AndroS, puis installer un APK.
+1. Télécharger `AndroS-Setup.exe` depuis l’artefact du workflow GitHub Actions.
+2. Lancer le setup et suivre l’assistant d’installation. L’installation se fait dans le profil utilisateur, sans droits administrateur; le raccourci Bureau est optionnel.
+3. Ouvrir AndroS, accepter les licences Android et cliquer sur **Installer la VM**.
+4. Attendre le téléchargement du JDK 17 de Microsoft, des outils Android, de l’émulateur et de l’image Android 15 x86_64. Prévoir plusieurs Go d’espace libre.
+5. Démarrer l’AVD depuis AndroS, puis installer un APK.
 
 Les outils et l’image Android sont téléchargés dans `%APPDATA%\andros-vm`. Les données de la machine virtuelle sont stockées dans `Documents\AndroS\avd`.
 
@@ -24,7 +25,7 @@ cargo run
 cargo build --release
 ```
 
-L’exécutable est produit dans `target\release\andros.exe`. GitHub Actions construit le binaire Windows sur chaque push vers `main`, pull request vers `main` et lancement manuel. Pour publier une version, pousser un tag `v*`.
+Le binaire est produit dans `target\release\andros.exe`; Inno Setup génère `dist\AndroS-Setup.exe`. GitHub Actions construit le setup Windows sur chaque push vers `main`, pull request vers `main` et lancement manuel. Pour publier une version, pousser un tag `v*`.
 
 ## Notes
 

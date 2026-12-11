@@ -1,4 +1,4 @@
-name: Rust Windows build
+name: Rust Windows setup
 
 on:
   push:
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build:
-    name: Build native Windows executable
+    name: Build AndroS setup
     runs-on: windows-latest
     steps:
       - name: Check out source
@@ -24,29 +24,41 @@ jobs:
         uses: Swatinem/rust-cache@v2
       - name: Build AndroS
         run: cargo build --release
-      - name: Upload executable
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          $compilerPath = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $compilerPath)) {
+            choco install innosetup --yes --no-progress
+          }
+          if (-not (Test-Path $compilerPath)) {
+            throw "Inno Setup compiler not found at $compilerPath"
+          }
+          & $compilerPath setup.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload Windows setup
         uses: actions/upload-artifact@v4
         with:
-          name: AndroS-Rust-Windows-${{ github.run_number }}
-          path: target/release/andros.exe
+          name: AndroS-Setup-Windows-${{ github.run_number }}
+          path: dist/AndroS-Setup.exe
           if-no-files-found: error
           retention-days: 14
 
   release:
-    name: Publish tagged executable
+    name: Publish tagged setup
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Download executable artifact
+      - name: Download setup artifact
         uses: actions/download-artifact@v4
         with:
-          name: AndroS-Rust-Windows-${{ github.run_number }}
+          name: AndroS-Setup-Windows-${{ github.run_number }}
           path: release
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          files: release/andros.exe
+          files: release/AndroS-Setup.exe
           generate_release_notes: true
