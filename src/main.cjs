@@ -208,8 +208,9 @@ ipcMain.handle('start-vm', async (_event, avd) => {
   if (!avd || typeof avd !== 'string') throw new Error('Choisis un appareil virtuel.');
   if (emulatorProcess) throw new Error('Une machine virtuelle est déjà démarrée.');
   if (avdConfig.repairDisplay(avd)) send('log', 'Profil d’écran corrigé : les anciennes lignes skin.name et skin.path ont été retirées.');
+  const config = avdConfig.read(avd);
   const { emulator } = tools();
-  const child = spawn(emulator, ['-avd', avd], {
+  const child = spawn(emulator, ['-avd', avd, '-partition-size', String(config.storageGb * 1024)], {
     windowsHide: false,
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, ANDROID_SDK_ROOT: sdkPath, ANDROID_HOME: sdkPath }
@@ -233,7 +234,7 @@ ipcMain.handle('start-vm', async (_event, avd) => {
     }
     send('vm-exit', { code, signal, error: reason || null });
   });
-  send('log', `Démarrage de ${avd}…`);
+  send('log', `Démarrage de ${avd} avec un disque de données de ${config.storageGb} Go…`);
   return true;
 });
 
